@@ -227,6 +227,8 @@ export function initializeGeneralSettings(): void {
 		initializeHighlighterSettings();
 		initializeExportHighlightsButton();
 		initializeSaveBehaviorDropdown();
+		initializeAutoDownloadToggle();
+		initializeAutoDownloadPathInput();
 		await initializeUsageChart();
 
 		// Initialize feedback modal close button
@@ -256,6 +258,8 @@ function saveSettingsFromForm(): void {
 	const highlighterToggle = document.getElementById('highlighter-toggle') as HTMLInputElement;
 	const alwaysShowHighlightsToggle = document.getElementById('highlighter-visibility') as HTMLInputElement;
 	const highlightBehaviorSelect = document.getElementById('highlighter-behavior') as HTMLSelectElement;
+	const autoDownloadToggle = document.getElementById('auto-download-toggle') as HTMLInputElement;
+	const autoDownloadPathInput = document.getElementById('auto-download-path-input') as HTMLInputElement;
 
 	const updatedSettings = {
 		...generalSettings, // Keep existing settings
@@ -266,7 +270,9 @@ function saveSettingsFromForm(): void {
 		silentOpen: silentOpenToggle?.checked ?? generalSettings.silentOpen,
 		highlighterEnabled: highlighterToggle?.checked ?? generalSettings.highlighterEnabled,
 		alwaysShowHighlights: alwaysShowHighlightsToggle?.checked ?? generalSettings.alwaysShowHighlights,
-		highlightBehavior: highlightBehaviorSelect?.value ?? generalSettings.highlightBehavior
+		highlightBehavior: highlightBehaviorSelect?.value ?? generalSettings.highlightBehavior,
+		autoDownload: autoDownloadToggle?.checked ?? generalSettings.autoDownload,
+		autoDownloadPathTemplate: autoDownloadPathInput?.value || generalSettings.autoDownloadPathTemplate
 	};
 
 	saveSettings(updatedSettings);
@@ -370,6 +376,42 @@ function initializeSaveBehaviorDropdown(): void {
         const newValue = dropdown.value as 'addToObsidian' | 'copyToClipboard' | 'saveFile';
         saveSettings({ saveBehavior: newValue });
     });
+}
+
+function initializeAutoDownloadToggle(): void {
+	const pathSetting = document.getElementById('auto-download-path-setting');
+
+	// Show/hide path template based on toggle state
+	function updatePathVisibility(checked: boolean) {
+		if (pathSetting) {
+			if (checked) {
+				pathSetting.classList.remove('is-hidden');
+			} else {
+				pathSetting.classList.add('is-hidden');
+			}
+		}
+	}
+
+	updatePathVisibility(generalSettings.autoDownload);
+
+	initializeSettingToggle('auto-download-toggle', generalSettings.autoDownload, (checked) => {
+		updatePathVisibility(checked);
+		saveSettings({ ...generalSettings, autoDownload: checked });
+	});
+}
+
+function initializeAutoDownloadPathInput(): void {
+	const input = document.getElementById('auto-download-path-input') as HTMLInputElement;
+	if (!input) return;
+
+	input.value = generalSettings.autoDownloadPathTemplate || '{domain}/{year}/{month}/{day}_{title}';
+
+	const debouncedSave = debounce(() => {
+		const value = input.value.trim() || '{domain}/{year}/{month}/{day}_{title}';
+		saveSettings({ ...generalSettings, autoDownloadPathTemplate: value });
+	}, 500);
+
+	input.addEventListener('input', debouncedSave);
 }
 
 export function resetDefaultTemplate(): void {

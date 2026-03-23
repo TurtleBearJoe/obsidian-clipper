@@ -9,8 +9,10 @@
 		"activeTab",
 		"clipboardWrite",
 		"contextMenus",
+		"downloads",
 		"storage",
 		"scripting",
+		"tabs",
 		"webRequest",
 		"webRequestBlocking"
 	],

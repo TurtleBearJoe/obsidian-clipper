@@ -87,6 +87,8 @@ export interface Settings {
 	history: HistoryEntry[];
 	ratings: Rating[];
 	saveBehavior: 'addToObsidian' | 'saveFile' | 'copyToClipboard';
+	autoDownload: boolean;
+	autoDownloadPathTemplate: string;
 }
 
 export interface ModelConfig {

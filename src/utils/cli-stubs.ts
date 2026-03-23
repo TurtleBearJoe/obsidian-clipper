@@ -39,6 +39,8 @@ export const generalSettings: Settings = {
 	history: [],
 	ratings: [],
 	saveBehavior: 'addToObsidian',
+	autoDownload: false,
+	autoDownloadPathTemplate: '{domain}/{year}/{month}/{day}_{title}',
 };
 
 export const loadSettings = async () => {};

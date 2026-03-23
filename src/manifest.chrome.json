@@ -10,9 +10,11 @@
 		"clipboardWrite",
 		"commands",
 		"contextMenus",
+		"downloads",
 		"sidePanel",
 		"storage",
 		"scripting",
+		"tabs",
 		"declarativeNetRequest"
 	],
 	"host_permissions": [

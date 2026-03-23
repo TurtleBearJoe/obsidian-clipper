@@ -335,6 +335,34 @@ declare global {
 				sendResponse(response);
 			});
 			return true;
+		} else if (request.action === "getAutoClipData") {
+			flattenShadowDom(document).then(async () => {
+				try {
+					const defuddle = new Defuddle(document, { url: document.URL });
+					const defuddled = await defuddle.parseAsync();
+					const markdown = createMarkdownContent(defuddled.content, document.URL);
+
+					sendResponse({
+						success: true,
+						markdown,
+						title: defuddled.title,
+						url: document.URL,
+						author: defuddled.author,
+						description: defuddled.description,
+						published: defuddled.published,
+						site: defuddled.site,
+						domain: getDomain(document.URL),
+						favicon: defuddled.favicon,
+						image: defuddled.image,
+						language: defuddled.language || '',
+						wordCount: defuddled.wordCount
+					});
+				} catch (error) {
+					console.error('[Obsidian Clipper] Auto-clip extraction failed:', error);
+					sendResponse({ success: false, error: error instanceof Error ? error.message : String(error) });
+				}
+			});
+			return true;
 		} else if (request.action === "extractContent") {
 			const content = extractContentBySelector(request.selector, request.attribute, request.extractHtml);
 			sendResponse({ content: content });

@@ -3,6 +3,7 @@ import { detectBrowser } from './utils/browser-detection';
 import { updateCurrentActiveTab, isValidUrl, isBlankPage } from './utils/active-tab-manager';
 import { TextHighlightData } from './utils/highlighter';
 import { debounce } from './utils/debounce';
+import { buildFilePath, buildAutoDownloadContent, AutoClipMetadata } from './utils/auto-download';
 
 const YOUTUBE_EMBED_RULE_ID = 9001;
 
@@ -620,16 +621,106 @@ async function isSidePanelOpen(windowId: number): Promise<boolean> {
 	return sidePanelOpenWindows.has(windowId);
 }
 
+// Track tabs that have been auto-downloaded to prevent duplicates
+const autoDownloadedUrls: Set<string> = new Set();
+const AUTO_DOWNLOAD_CACHE_MAX = 500;
+
+async function handleAutoDownload(tabId: number, url: string): Promise<void> {
+	try {
+		// Check if auto-download is enabled
+		const data = await browser.storage.sync.get('general_settings');
+		const settings = data.general_settings as { autoDownload?: boolean; autoDownloadPathTemplate?: string } | undefined;
+
+		if (!settings?.autoDownload) return;
+
+		// Skip if already downloaded this URL in this session
+		if (autoDownloadedUrls.has(url)) return;
+
+		// Skip non-content URLs
+		if (!isValidUrl(url) || isBlankPage(url)) return;
+
+		// Ensure content script is loaded
+		await ensureContentScriptLoadedInBackground(tabId);
+
+		// Request content from content script
+		const response = await browser.tabs.sendMessage(tabId, { action: 'getAutoClipData' }) as AutoClipMetadata & { success?: boolean; error?: string };
+
+		if (!response || (response as any).success === false) {
+			console.warn('[Obsidian Clipper] Auto-download: failed to extract content from', url);
+			return;
+		}
+
+		const metadata: AutoClipMetadata = {
+			markdown: response.markdown,
+			title: response.title,
+			url: response.url || url,
+			author: response.author || '',
+			description: response.description || '',
+			published: response.published || '',
+			site: response.site || '',
+			domain: response.domain || '',
+			favicon: response.favicon || '',
+			image: response.image || '',
+			language: response.language || '',
+			wordCount: response.wordCount || 0
+		};
+
+		const pathTemplate = settings.autoDownloadPathTemplate || '{domain}/{year}/{month}/{day}_{title}';
+		const filePath = buildFilePath(pathTemplate, metadata);
+		const fileContent = buildAutoDownloadContent(metadata);
+
+		// Download using the downloads API
+		const blob = new Blob([fileContent], { type: 'text/markdown;charset=utf-8' });
+		const blobUrl = URL.createObjectURL(blob);
+
+		try {
+			await browser.downloads.download({
+				url: blobUrl,
+				filename: filePath,
+				saveAs: false
+			});
+
+			// Mark as downloaded
+			autoDownloadedUrls.add(url);
+			// Prevent unbounded growth
+			if (autoDownloadedUrls.size > AUTO_DOWNLOAD_CACHE_MAX) {
+				const firstKey = autoDownloadedUrls.values().next().value;
+				if (firstKey) autoDownloadedUrls.delete(firstKey);
+			}
+
+			console.log('[Obsidian Clipper] Auto-downloaded:', filePath);
+		} finally {
+			URL.revokeObjectURL(blobUrl);
+		}
+	} catch (error) {
+		console.error('[Obsidian Clipper] Auto-download failed for', url, error);
+	}
+}
+
+const debouncedAutoDownload = debounce((tabId: number, url: string) => {
+	handleAutoDownload(tabId, url);
+}, 1000);
+
 async function setupTabListeners() {
 	const browserType = await detectBrowser();
 	if (['chrome', 'brave', 'edge'].includes(browserType)) {
 		browser.tabs.onActivated.addListener(handleTabChange);
-		browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-			if (changeInfo.status === 'complete') {
+	}
+
+	// Listen for page loads — used for both side panel updates and auto-download
+	browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+		if (changeInfo.status === 'complete') {
+			// Side panel highlight updates (Chrome/Brave/Edge only)
+			if (['chrome', 'brave', 'edge'].includes(browserType) && tab.windowId) {
 				handleTabChange({ tabId, windowId: tab.windowId });
 			}
-		});
-	}
+
+			// Auto-download on every page load
+			if (tab.url) {
+				debouncedAutoDownload(tabId, tab.url);
+			}
+		}
+	});
 }
 
 const debouncedPaintHighlights = debounce(async (tabId: number) => {

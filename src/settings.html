@@ -179,6 +179,31 @@
 								</div>
 								<div class="setting-item mod-horizontal">
 									<div class="setting-item-info">
+										<label for="auto-download-toggle">Auto-download</label>
+										<div class="setting-item-description">
+											Automatically save every visited page as a markdown file. Files are downloaded silently in the background.
+										</div>
+									</div>
+									<div class="setting-item-control">
+										<div class="checkbox-container">
+											<input type="checkbox" id="auto-download-toggle" />
+										</div>
+									</div>
+								</div>
+								<div class="setting-item is-hidden" id="auto-download-path-setting">
+									<div class="setting-item-info">
+										<label for="auto-download-path-input">Download path template</label>
+										<div class="setting-item-description">
+											Available variables: {domain}, {year}, {month}, {day}, {title}, {author}, {site}.<br>
+											Date variables use the article's published date. Default: {domain}/{year}/{month}/{day}_{title}
+										</div>
+									</div>
+									<div class="setting-item-control">
+										<input type="text" id="auto-download-path-input" placeholder="{domain}/{year}/{month}/{day}_{title}" />
+									</div>
+								</div>
+								<div class="setting-item mod-horizontal">
+									<div class="setting-item-info">
 										<label for="silent-open-toggle" data-i18n="silentOpen">Save clipped note without opening&nbsp;it</label>
 										<div class="setting-item-description" data-i18n="silentOpenDescription">
 											Clipped notes will be saved but will not open as a new tab. Obsidian will still be brought to the foreground.
